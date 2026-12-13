@@ -50,6 +50,25 @@ body {
    CONTROL HEADER
    ========================================================= */
 
+.back-link {
+    display: inline-block;
+
+    margin-bottom: 26px;
+
+    color: #777;
+
+    font-size: 11px;
+    letter-spacing: 0.02em;
+
+    text-decoration: none;
+}
+
+
+.back-link:hover {
+    color: #fff;
+}
+
+
 .control-header {
     margin-bottom: 42px;
 }
@@ -501,6 +520,27 @@ body {
     .about-content {
         width: 100%;
         padding: 35px 25px;
+    }
+
+}
+
+
+/* Phones zoom into the page when a field has text under 16px. */
+
+@media (max-width: 800px) {
+
+    .sentence-field textarea,
+    .number-control input {
+        font-size: 16px;
+    }
+
+    .about-button {
+        padding: 12px 0;
+        font-size: 12px;
+    }
+
+    .actions button {
+        height: 46px;
     }
 
 }

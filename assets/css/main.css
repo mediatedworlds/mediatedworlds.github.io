@@ -4691,3 +4691,33 @@ input, select, textarea {
 		}
 
 	}
+
+/* Figures and references */
+
+	.figure {
+		text-align: center;
+	}
+
+		.figure img {
+			max-width: 100%;
+			height: auto;
+		}
+
+	.references {
+		font-size: 0.95rem;
+		overflow-wrap: anywhere;
+	}
+
+		.references li {
+			margin-bottom: 0.75rem;
+		}
+
+	ul.references {
+		list-style: none;
+		padding-left: 0;
+	}
+
+		ul.references li {
+			padding-left: 2rem;
+			text-indent: -2rem;
+		}

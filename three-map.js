@@ -317,6 +317,18 @@ const tilePattern = [
 // NAVIGATION
 // ============================================================
 
+// On upright screens (phones) the camera is higher, so that
+// more projects are visible at the same time.
+
+function getCameraHeight() {
+
+    return window.innerWidth < window.innerHeight
+        ? 7
+        : 4.5;
+
+}
+
+
 const scene2Navigation = {
 
     speed:
@@ -361,6 +373,69 @@ const scene2Mouse = {
         false
 
 };
+
+
+// ============================================================
+// LOADING MESSAGE
+// ============================================================
+
+const mapStatus =
+    document.getElementById('map-status');
+
+
+function setMapStatus(text) {
+
+    if (!mapStatus)
+        return;
+
+    mapStatus.textContent =
+        text;
+
+    mapStatus.classList.toggle(
+        'hidden',
+        !text
+    );
+
+}
+
+
+// If the map cannot be shown, the projects stay reachable as a list.
+
+function showProjectList() {
+
+    if (!mapStatus)
+        return;
+
+    setMapStatus(
+        'The map could not be loaded. All projects:'
+    );
+
+    const list =
+        document.createElement('ul');
+
+    projects.forEach(project => {
+
+        const item =
+            document.createElement('li');
+
+        const link =
+            document.createElement('a');
+
+        link.href =
+            project.url;
+
+        link.textContent =
+            project.title;
+
+        item.appendChild(link);
+
+        list.appendChild(item);
+
+    });
+
+    mapStatus.appendChild(list);
+
+}
 
 
 // ============================================================
@@ -597,6 +672,29 @@ function positionProjectPanel(
         30;
 
 
+    // On narrow screens the panel is centered, away from the sphere.
+
+    if (window.innerWidth < 700) {
+
+        const panelHeight =
+            projectPanel.offsetHeight;
+
+        projectPanel.style.left =
+            `${Math.max(
+                12,
+                (window.innerWidth - projectPanel.offsetWidth) / 2
+            )}px`;
+
+        projectPanel.style.top =
+            p.y > window.innerHeight / 2
+                ? '74px'
+                : `${window.innerHeight - panelHeight - 66}px`;
+
+        return;
+
+    }
+
+
     let left =
         p.x + gap;
 
@@ -759,7 +857,13 @@ function updateProjectLabels() {
                 p.x < -100 ||
                 p.x > window.innerWidth + 100 ||
                 p.y < -100 ||
-                p.y > window.innerHeight + 100
+                p.y > window.innerHeight + 100 ||
+
+                // On phones, no title on top of the bottom bar.
+                (
+                    window.innerWidth < 700 &&
+                    p.y > window.innerHeight - 100
+                )
             ) {
 
                 label.style.opacity =
@@ -1081,6 +1185,8 @@ loader.load(
                 'FAILED TO BUILD SOURCE TILES.'
             );
 
+            showProjectList();
+
             return;
 
         }
@@ -1107,6 +1213,8 @@ loader.load(
         scene2Ready =
             true;
 
+        setMapStatus('');
+
 
         startScene2();
 
@@ -1116,12 +1224,18 @@ loader.load(
 
         if (progress.total) {
 
-            console.log(
-                `Scene2.glb loading: ${Math.round(
-                    progress.loaded /
-                    progress.total *
-                    100
-                )}%`
+            const percent =
+                Math.min(
+                    100,
+                    Math.round(
+                        progress.loaded /
+                        progress.total *
+                        100
+                    )
+                );
+
+            setMapStatus(
+                `Loading the map: ${percent}%`
             );
 
         }
@@ -1134,6 +1248,8 @@ loader.load(
             'Scene2.glb ERROR:',
             error
         );
+
+        showProjectList();
 
     }
 
@@ -1590,7 +1706,7 @@ function startScene2() {
 
     camera.position.set(
         0,
-        4.5,
+        getCameraHeight(),
         0
     );
 
@@ -1796,7 +1912,7 @@ function updateScene2Navigation(
 
     camera.position.set(
         scene2Navigation.x,
-        4.5,
+        getCameraHeight(),
         scene2Navigation.y
     );
 
@@ -2045,6 +2161,246 @@ renderer.domElement.addEventListener(
 
 
 // ============================================================
+// TOUCH: DRAG TO MOVE, TAP TO OPEN
+// ============================================================
+
+const touch = {
+
+    id: null,
+
+    startX: 0,
+    startY: 0,
+
+    lastX: 0,
+    lastY: 0,
+
+    moved: false
+
+};
+
+
+function moveMapByPixels(dx, dy) {
+
+    // Size of one pixel on the map, at the current camera height.
+
+    const unitsPerPixel =
+        2 *
+        Math.tan(
+            THREE.MathUtils.degToRad(camera.fov / 2)
+        ) *
+        getCameraHeight() /
+        window.innerHeight;
+
+    scene2Navigation.x =
+        THREE.MathUtils.clamp(
+            scene2Navigation.x - dx * unitsPerPixel,
+            -scene2Navigation.maxX,
+            scene2Navigation.maxX
+        );
+
+    scene2Navigation.y =
+        THREE.MathUtils.clamp(
+            scene2Navigation.y - dy * unitsPerPixel,
+            -scene2Navigation.maxY,
+            scene2Navigation.maxY
+        );
+
+    camera.position.set(
+        scene2Navigation.x,
+        getCameraHeight(),
+        scene2Navigation.y
+    );
+
+    camera.lookAt(
+        scene2Navigation.x,
+        0,
+        scene2Navigation.y
+    );
+
+}
+
+
+// Finds the project closest to the finger. A finger is less exact
+// than a mouse, so a distance of 45 pixels is accepted. The title
+// below the sphere belongs to this area as well.
+
+function findTouchedSphere(x, y) {
+
+    let closest = null;
+
+    let closestDistance = 45;
+
+    projectLabels.forEach(
+        (label, sphere) => {
+
+            if (!sphere.visible)
+                return;
+
+            const p =
+                getSphereScreenPosition(sphere);
+
+            const distance =
+                Math.min(
+                    Math.hypot(x - p.x, y - p.y),
+                    Math.hypot(x - p.x, y - p.y - 45)
+                );
+
+            if (distance < closestDistance) {
+
+                closest = sphere;
+
+                closestDistance = distance;
+
+            }
+
+        }
+    );
+
+    return closest;
+
+}
+
+
+renderer.domElement.addEventListener(
+    'touchstart',
+    function (event) {
+
+        // Stops the browser from also sending mouse events.
+
+        event.preventDefault();
+
+        if (event.touches.length !== 1)
+            return;
+
+        const finger =
+            event.touches[0];
+
+        touch.id = finger.identifier;
+
+        touch.startX = touch.lastX = finger.clientX;
+        touch.startY = touch.lastY = finger.clientY;
+
+        touch.moved = false;
+
+        scene2Mouse.active = false;
+
+    },
+    { passive: false }
+);
+
+
+renderer.domElement.addEventListener(
+    'touchmove',
+    function (event) {
+
+        event.preventDefault();
+
+        const finger =
+            [...event.touches].find(
+                item => item.identifier === touch.id
+            );
+
+        if (!finger || !scene2?.visible)
+            return;
+
+        if (
+            !touch.moved &&
+            Math.hypot(
+                finger.clientX - touch.startX,
+                finger.clientY - touch.startY
+            ) < 8
+        )
+            return;
+
+        touch.moved = true;
+
+        moveMapByPixels(
+            finger.clientX - touch.lastX,
+            finger.clientY - touch.lastY
+        );
+
+        touch.lastX = finger.clientX;
+        touch.lastY = finger.clientY;
+
+    },
+    { passive: false }
+);
+
+
+renderer.domElement.addEventListener(
+    'touchend',
+    function (event) {
+
+        event.preventDefault();
+
+        if (
+            touch.moved ||
+            touch.id === null ||
+            !scene2?.visible
+        ) {
+
+            touch.id = null;
+
+            return;
+
+        }
+
+        touch.id = null;
+
+        const sphere =
+            findTouchedSphere(
+                touch.startX,
+                touch.startY
+            );
+
+        // First tap: show the description. Second tap: open the project.
+
+        if (
+            sphere &&
+            sphere === hoveredSphere
+        ) {
+
+            window.location.href =
+                sphere.userData.project.url;
+
+            return;
+
+        }
+
+        if (hoveredSphere)
+            setSphereHover(hoveredSphere, false);
+
+        hoveredSphere = sphere;
+
+        if (!sphere)
+            return;
+
+        setSphereHover(sphere, true);
+
+        projectPanel.classList.add('touch');
+
+        projectPanel.querySelector(
+            '#project-panel-hint span'
+        ).textContent =
+            'TAP TO ENTER PROJECT';
+
+        projectPanel.onclick = () => {
+
+            if (hoveredSphere) {
+
+                window.location.href =
+                    hoveredSphere.userData.project.url;
+
+            }
+
+        };
+
+    },
+    { passive: false }
+);
+
+
+// ============================================================
 // ANIMATION
 // ============================================================
 
@@ -2121,6 +2477,9 @@ window.addEventListener(
 
 
         camera.updateProjectionMatrix();
+
+        camera.position.y =
+            getCameraHeight();
 
 
         renderer.setSize(

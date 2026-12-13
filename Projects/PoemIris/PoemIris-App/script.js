@@ -44,13 +44,89 @@ let VIS_COLOR = "#FFFFFF";
 // 4. ALPHABET
 // ============================================================
 
+// One alphabet per writing system. Each word is placed on the
+// alphabet that its own letters belong to.
+
+const ALPHABETS = [
+
+    // Latin (English, German, French, Spanish, Turkish, ...)
+    "abcdefghijklmnopqrstuvwxyz",
+
+    // Persian, which also contains the letters of Arabic
+    "ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی",
+
+    // Cyrillic (Russian, Ukrainian, ...)
+    "абвгґдеёєжзиіїйклмнопрстуфхцчшщъыьэюя",
+
+    // Greek
+    "αβγδεζηθικλμνξοπρστυφχψω"
+
+];
+
+
+// Letters that are written differently but share a position.
+
+const LETTER_VARIANTS = {
+    "ß": "ss", "æ": "ae", "œ": "oe", "ø": "o",
+    "ł": "l", "đ": "d", "ð": "d", "þ": "th", "ı": "i",
+    "ي": "ی", "ى": "ی", "ك": "ک", "ة": "ه",
+    "ς": "σ"
+};
+
+
+// letter -> { index, size }
+
 const alphabet = {};
 
-"abcdefghijklmnopqrstuvwxyz"
-    .split("")
-    .forEach((letter, index) => {
-        alphabet[letter] = index + 1;
+ALPHABETS.forEach(letters => {
+
+    [...letters].forEach((letter, index) => {
+
+        alphabet[letter] = {
+            index: index + 1,
+            size: [...letters].length
+        };
+
     });
+
+});
+
+
+// Turns a word into letters that have a position in an alphabet.
+// Accented letters use their base letter: ü -> u, é -> e, آ -> ا
+
+function wordToLetters(word) {
+
+    const letters = [];
+
+    for (const character of word.normalize("NFC").toLowerCase()) {
+
+        if (alphabet[character]) {
+            letters.push(character);
+            continue;
+        }
+
+        const base =
+            [...character.normalize("NFD")][0];
+
+        const replacement =
+            LETTER_VARIANTS[character] ||
+            LETTER_VARIANTS[base] ||
+            base;
+
+        for (const letter of replacement) {
+
+            if (alphabet[letter]) {
+                letters.push(letter);
+            }
+
+        }
+
+    }
+
+    return letters;
+
+}
 
 
 // ============================================================
@@ -127,9 +203,11 @@ let sentences = [...defaultSentences];
 
 function cleanWords(sentence) {
 
-    return sentence.match(
-        /[A-Za-z]+(?:'[A-Za-z]+)?/g
-    ) || [];
+    return (sentence.match(
+        /\p{L}(?:[\p{L}\p{M}\u200c'’]*[\p{L}\p{M}])?/gu
+    ) || []).filter(
+        word => wordToLetters(word).length > 0
+    );
 
 }
 
@@ -265,6 +343,22 @@ function drawArc(
     endAngle,
     lineWidth
 ) {
+
+    // A sentence with a single word fills the whole circle.
+    // An SVG arc cannot draw a full circle, so a circle is used.
+
+    if (Math.abs(endAngle - startAngle) >= 360) {
+
+        drawCircle(
+            group,
+            radius,
+            lineWidth
+        );
+
+        return;
+
+    }
+
 
     const start =
         polarToXY(
@@ -483,12 +577,7 @@ function drawSentence(
             // =================================================
 
             const letters =
-                word
-                    .toLowerCase()
-                    .split("")
-                    .filter(
-                        letter => alphabet[letter]
-                    );
+                wordToLetters(word);
 
             const numberOfLetters =
                 letters.length;
@@ -541,17 +630,21 @@ function drawSentence(
 
 
             // =================================================
-            // 26 ALPHABET DIVISIONS
+            // ALPHABET DIVISIONS (26 for English, 32 for Persian, ...)
             // =================================================
+
+            const alphabetSize =
+                alphabet[letters[0]].size;
+
 
             for (
                 let alphabetIndex = 0;
-                alphabetIndex <= 26;
+                alphabetIndex <= alphabetSize;
                 alphabetIndex++
             ) {
 
                 const fraction =
-                    alphabetIndex / 26;
+                    alphabetIndex / alphabetSize;
 
                 const angle =
                     wordEnd -
@@ -599,7 +692,7 @@ function drawSentence(
                     // =========================================
 
                     const alphabetValue =
-                        alphabet[letter];
+                        alphabet[letter].index;
 
 
                     // =========================================
@@ -610,7 +703,7 @@ function drawSentence(
                         (
                             alphabetValue - 0.5
                         ) /
-                        26;
+                        alphabet[letter].size;
 
 
                     // =========================================
@@ -795,7 +888,12 @@ function createSentenceInputs() {
             textarea.value =
                 sentence;
 
-            textarea.dataset.index =
+            // Persian and Arabic are written from right to left.
+
+        textarea.dir =
+            "auto";
+
+        textarea.dataset.index =
                 index;
 
 
@@ -1151,7 +1249,19 @@ downloadButton.addEventListener(
         // PNG resolution
         // ----------------------------------------------------
 
-        const scale = 4;
+        // Phones cannot create very large images, so the longest
+        // side is limited (4096 px on touch devices, 16000 px elsewhere).
+
+        const maximumPixels =
+            window.matchMedia("(pointer: coarse)").matches
+                ? 4096
+                : 16000;
+
+        const scale =
+            Math.min(
+                4,
+                maximumPixels / svgWidth
+            );
 
 
         const canvas =

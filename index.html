@@ -5,6 +5,11 @@
 
     <title>Mediated Worlds</title>
 
+    <meta
+        name="description"
+        content="A collection of writings and analysis on digital culture by Parisa Salimi"
+    >
+
     <meta charset="utf-8">
 
     <meta
@@ -612,6 +617,89 @@
         }
 
 
+        /* On touch screens the panel itself opens the project. */
+
+        #project-hover-panel.touch.visible {
+
+            pointer-events: auto;
+
+            cursor: pointer;
+
+        }
+
+
+        #three-canvas {
+
+            touch-action: none;
+
+        }
+
+
+        /* The links are already in the top bar of this page. */
+
+        #navPanelToggle,
+        #navPanel {
+
+            display: none !important;
+
+        }
+
+
+        /* =================================================
+           LOADING MESSAGE
+        ================================================= */
+
+        #map-status {
+
+            position: absolute;
+
+            left: 50%;
+            top: 50%;
+
+            width: min(86vw, 420px);
+
+            transform:
+                translate(-50%, -50%);
+
+            color:
+                rgba(255, 255, 255, .75);
+
+            font-size: 13px;
+
+            letter-spacing: .08em;
+
+            text-align: center;
+
+        }
+
+
+        #map-status.hidden {
+
+            display: none;
+
+        }
+
+
+        #map-status ul {
+
+            margin: 20px 0 0;
+
+            padding: 0;
+
+            list-style: none;
+
+            letter-spacing: 0;
+
+        }
+
+
+        #map-status li {
+
+            padding: 8px 0;
+
+        }
+
+
         /* =================================================
            SCROLL INDICATOR
         ================================================= */
@@ -698,7 +786,7 @@
 
                 width: 170px;
 
-                font-size: 10px;
+                font-size: 12px;
 
             }
 
@@ -764,6 +852,10 @@
     <div id="three-container">
 
         <canvas id="three-canvas"></canvas>
+
+        <div id="map-status" role="status">
+            Loading the map
+        </div>
 
     </div>
 
@@ -1113,6 +1205,54 @@
     );
 
 
+    // Touch screens: swipe up on the first page to enter the map.
+
+    let swipeStart = null;
+
+
+    intro.addEventListener(
+        'touchstart',
+        function (event) {
+
+            swipeStart =
+                event.touches[0].clientY;
+
+        },
+        { passive: true }
+    );
+
+
+    intro.addEventListener(
+        'touchend',
+        function (event) {
+
+            if (
+                swipeStart !== null &&
+                swipeStart -
+                event.changedTouches[0].clientY > 40
+            ) {
+
+                enterMap();
+
+            }
+
+            swipeStart = null;
+
+        },
+        { passive: true }
+    );
+
+
+    if (
+        window.matchMedia('(pointer: coarse)').matches
+    ) {
+
+        indicator.textContent =
+            'Swipe up to enter';
+
+    }
+
+
     continueButton.addEventListener(
 
         'click',
@@ -1136,7 +1276,7 @@
 
             event.preventDefault();
 
-            returnToIntro();
+            enterMap();
 
         }
 
@@ -1195,6 +1335,18 @@
         }
 
     );
+
+
+    // "Archive" on the other pages links to index.html#map,
+    // which opens the project map directly.
+
+    if (window.location.hash === '#map') {
+
+        progress = 1;
+
+        targetProgress = 1;
+
+    }
 
 
     updateInterface();

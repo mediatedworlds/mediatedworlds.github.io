@@ -14,32 +14,49 @@ const startBox = $("startBox");
 
 let introFinished = false;
 
+// Ideas need the 3D parts, so the station opens after loading.
+
+let worldLoaded = false;
+
 
 function enterStation() {
 
-  if (introFinished)
-    return;
+    if (
+        introFinished ||
+        !worldLoaded
+    )
+        return;
 
-  introFinished = true;
+    introFinished = true;
 
-  intro?.classList.add("hidden");
+    intro?.classList.add("hidden");
 
-  if (startBox)
-    startBox.style.display = "block";
+    if (startBox)
+        startBox.style.display = "block";
 
 }
 
 
 ["pointerdown", "wheel", "keydown", "touchstart"]
-  .forEach(eventName => {
+    .forEach(eventName => {
 
-    addEventListener(
-      eventName,
-      enterStation,
-      { once: true }
-    );
+        addEventListener(
+            eventName,
+            enterStation
+        );
 
-  });
+    });
+
+
+function setLoadingText(text) {
+
+    const status =
+        $("loadingStatus");
+
+    if (status)
+        status.textContent = text;
+
+}
 
 
 // ============================================================
@@ -57,7 +74,10 @@ if (!$("stationTopBar")) {
   bar.innerHTML =
     `<div class="station-title">
       What is My Machinic Station?
-    </div>`;
+    </div>
+    <a class="station-back" href="../../index.html#map">
+      ← Mediated Worlds
+    </a>`;
 
   Object.assign(
     bar.style,
@@ -515,18 +535,31 @@ loader.load(
 
     }
 
+
+    worldLoaded = true;
+
+    setLoadingText(
+      "click or tap to enter"
+    );
+
   },
 
   progress => {
 
     if (progress.total) {
 
-      console.log(
-        `World.glb loading: ${Math.round(
-          progress.loaded /
-          progress.total *
-          100
-        )}%`
+      const percent =
+        Math.min(
+          100,
+          Math.round(
+            progress.loaded /
+            progress.total *
+            100
+          )
+        );
+
+      setLoadingText(
+        `loading: ${percent}%`
       );
 
     }
@@ -538,6 +571,10 @@ loader.load(
     console.error(
       "World.glb could not be loaded:",
       error
+    );
+
+    setLoadingText(
+      "The station could not be loaded. Please reload the page."
     );
 
   }
@@ -2074,9 +2111,9 @@ function screenPosition(
 }
 
 
-addEventListener(
-  "pointermove",
-  event => {
+function updateGearPreview(
+  event
+) {
 
     if (dragging)
       return;
@@ -2154,7 +2191,8 @@ addEventListener(
 
     if (
       closestMachine &&
-      closestDistance < 20
+      closestDistance <
+        (event.pointerType === "touch" ? 24 : 20)
     ) {
 
       if (
@@ -2177,7 +2215,12 @@ addEventListener(
 
     }
 
-  }
+}
+
+
+addEventListener(
+  "pointermove",
+  updateGearPreview
 );
 
 
@@ -2301,6 +2344,34 @@ addEventListener(
   "pointerdown",
   event => {
 
+    // Ignore clicks on the text boxes and buttons.
+
+    if (event.target !== renderer.domElement)
+      return;
+
+
+    // A finger cannot hover. The first tap shows the gear,
+    // the second tap selects it.
+
+    if (event.pointerType === "touch") {
+
+      const earlierPreview =
+        previewGear;
+
+      updateGearPreview(event);
+
+      if (previewGear) {
+
+        if (previewGear === earlierPreview)
+          selectPreviewGear();
+
+        return;
+
+      }
+
+    }
+
+
     if (previewGear) {
 
       if (
@@ -2353,8 +2424,17 @@ addEventListener(
       );
 
 
-    if (!belt)
+    if (!belt) {
+
+      // Clicking the empty room closes the text,
+      // unless something is being written.
+
+      if (!$("info")?.querySelector("textarea"))
+        $("info")?.classList.remove("visible");
+
       return;
+
+    }
 
 
     const wallHit =

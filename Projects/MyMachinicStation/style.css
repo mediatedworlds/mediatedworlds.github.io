@@ -52,3 +52,43 @@ button:hover{background:#111;color:#fff}
 
 /* ADD IDEA */
 .add-idea{position:fixed;right:25px;bottom:25px;z-index:20}
+
+
+/* LOADING AND BACK LINK */
+
+#loadingStatus{margin-top:34px;font-size:12px;color:#aaa}
+
+.station-back{margin-left:auto;color:#fff;font-size:12px;text-decoration:none;white-space:nowrap;pointer-events:auto}
+
+.station-back:hover{color:#aaa}
+
+/* The visible title is in #stationTopBar. The button below it only receives the click. */
+#topBar{background:#111}
+
+#aboutButton,#aboutButton:hover{color:transparent;font-size:15px;height:100%}
+
+
+/* PHONES */
+
+@media (max-width:700px){
+
+  #stationTopBar{padding:0 12px !important}
+
+  .station-title,.station-back{font-size:min(11px,3vw);white-space:nowrap;letter-spacing:0}
+
+  .question-box,#info,#aboutPanel{width:auto;left:16px;right:16px;padding:20px}
+
+  .question-box,#info{top:auto;bottom:84px;transform:none;max-height:60vh;overflow-y:auto}
+
+  #aboutPanel{top:57px;max-height:calc(100vh - 150px)}
+
+  /* Phones zoom into the page when a field has text under 16px. */
+  input,textarea{font-size:16px}
+
+  textarea,#editText{min-height:90px}
+
+  #fileControls{left:16px;right:16px;bottom:16px;gap:6px}
+
+  #fileControls button{flex:1 1 auto;white-space:normal;padding:10px 6px;font-size:11px}
+
+}
